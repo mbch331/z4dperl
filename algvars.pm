@@ -1,4 +1,4 @@
-@velddef = (	{ 'key'		=> 'deelnr'
+ï»¿@velddef = (	{ 'key'		=> 'deelnr'
 		, 'txt'		=> 'Deelnemernr'
 		, 'activ'	=> '0'
 		, 'check'	=> \&chk_deelnemernr
@@ -22,6 +22,11 @@
 		, 'txt'		=> 'Woonplaats'
 		, 'activ'	=> '1'
 		, 'check'	=> \&chk_woonpl
+		}
+	   ,	{ 'key'		=> 'land'
+		, 'txt'		=> 'Land'
+		, 'activ'	=> '1'
+		, 'check'	=> \&chk_land
 		}
 	   ,	{ 'key'		=> 'telf'
 		, 'txt'		=> 'Telefoon'
@@ -160,8 +165,8 @@ sub chk_alfanum($)
   
 
 	# Controleer of veld alfanumeriek is
-	# Dus het mag letters (inclusief umlauts (o"=ö,), cijfers en '"-&*()_=+/ .,? bevatten
-	return ( $string =~ /^[àáäèéëìíïòóöùúüa-zA-Z0-9\'\"\-\&\*\(\)\_\=\+\/ \.\,\?]*$/ );
+	# Dus het mag letters (inclusief umlauts (o"=?,), cijfers en '"-&*()_=+/ .,? bevatten
+	return ( $string =~ /^[\p{L}0-9\'\"\-\&\*\(\)\_\=\+\/ \.\,\?]*$/ );
 }; # end sub chk_alfanum
 
 
@@ -378,8 +383,8 @@ sub chk_post ($)
 	{ # OK. Postcode mag leeg zijn
 		return 1;
 	}
-	elsif ($record->{postcode} =~/^([0-9][0-9][0-9][0-9])$/ && $record->{woonpl} =~/(\(B\))/)
-	{ # OK. België kent alleen cijfers
+	elsif ($record->{postcode} =~/^([0-9][0-9][0-9][0-9])$/ && $record->{land} =='BelgiÃ«')
+	{ # OK. BelgiÃ« kent alleen cijfers
 		return 1;	
 	}
 	elsif ( $record->{postcode} =~ /^([0-9][0-9][0-9][0-9]) ?([A-Za-z][A-Za-z])$/ )
@@ -402,6 +407,12 @@ sub chk_woonpl ($)
 	return ( $record->{woonpl} && chk_alfanum( $record->{woonpl} ) );
 }; # end sub chk_woonpl
 
+sub chk_land ($)
+{ # Woonplaats moet alfanumeriek zijn en mag niet leeg zijn
+	my ($record) = @_;
+	$record->{land} = trim( $record->{land} );
+	return ( $record->{land} && chk_alfanum( $record->{land} ) );
+}; # end sub chk_woonpl
 
 
 
@@ -432,7 +443,7 @@ sub chk_telf( $ )
 #		$record->{telf} = sprintf( "%s
 #	}
 
-	if ( $record->{telf} =~ /^(0[0-9]*)[ -]([0-9]*)$/ )
+	if ( $record->{telf} =~ /^(0[1-9][0-9]*)[ -]([0-9]*)$/ )
 	{ # Telefoonnummer inclusief netnummer
 		my $temp = sprintf( "%s%s", $1, $2 );
 		if ( length( $temp ) != 10 )
@@ -443,16 +454,18 @@ sub chk_telf( $ )
 			return 1;
 		}
 	}
-	else
+	if ($record->{telf} =~ /^(00324[0-9]{8})$/ )
 	{
-		if ( $record->{telf} =~ /^(0032[0-9]*)$/ )
-			{
-				return 1;
-			}
-			else 
-			{
-				return 0;
-			}
+		return 1;
+	}
+	if($record->{telf} =~ /^(0032[1-35-9][0-9]{6,7})$/)
+	{
+		return 1;
+	}
+	if ( $record->{telf} =~ /^(06)-?([1-9][0-9]{7})$/ ) 
+	{
+		$record->{telf} = sprintf("%s-%s",$1,$2);
+		return 1;
 	}
 	return 0;	
 }; # end sub chk_telf
@@ -672,7 +685,7 @@ sub disp_record ($$$@)
 
 sub quoted
 {	# Vang Control + '" ;: en `~ op
-	# Vervang karakters aeiou door àèìòù áéíóú äëïöü
+	# Vervang karakters aeiou door ????? ????? ?????
 	my ($entry, $kar ) = @_;
 	
 	my $realstr = $entry->cget( '-textvariable' );
@@ -681,13 +694,13 @@ sub quoted
 	{
 		if ( $kar eq '"' || $kar eq "'" )
 		{
-			substr( $$realstr, $curpos - 1, 1) =~ tr/aeiou/áéíóú/;
+			substr( $$realstr, $curpos - 1, 1) =~ tr/aeiou/?????/;
 		} elsif ( $kar eq ';' || $kar eq ':' )
 		{
-			substr( $$realstr, $curpos - 1, 1 ) =~ tr/aeiou/äëïöü/;			
+			substr( $$realstr, $curpos - 1, 1 ) =~ tr/aeiou/?????/;			
 		} elsif ( $kar eq '`' || $kar eq '~' )
 		{
-			substr( $$realstr, $curpos - 1, 1 ) =~ tr/aeiou/àèìòù/;	
+			substr( $$realstr, $curpos - 1, 1 ) =~ tr/aeiou/?????/;	
 		}		
 	}
 }; # end sub quoted

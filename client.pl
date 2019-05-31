@@ -1,4 +1,4 @@
-###############################################################################################
+﻿###############################################################################################
 # Client
 ###############################################################################################
 #
@@ -9,8 +9,8 @@
 #
 
 use vars qw
-	(	@velddef $myuserid $password
-		$mw $statmesg
+	(	@velddef $myuserid $password  
+		$mw $statmesg 
 		$serverhost $dbname $dbd $dbh
 		$sth_slct $sth_lock $sth_unlock $sth_bewerk $sth_werkaf $sth_tyden $sth_highnr
 		$current_year $today $today1
@@ -23,11 +23,12 @@ use vars qw
 #	$statmesg	Boodschappenveld. Inhoud wordt automatisch gedisplayed
 #
 # SQL-variabelen:
-#	$serverhost
+#	$serverhost	
 #	$dbname 	Naam van de database
 #	$dbd		Databasesoort (MySql)
 #	$dbh		Databasehandle
 
+use utf8;
 use Win32;
 $myuserid = Win32::LoginName;
 # Windows-eigenaardigheid: 1e karakter wordt uppercase gemaakt.
@@ -58,7 +59,7 @@ $password	= "";
 $dbd		 = "mysql";
 $current_year	= (gmtime(time))[5] + 1900;
 (undef,undef,undef,my $mday,my $month) = gmtime(time);
-
+		
 $today = sprintf( "%04d%02d%02d",
 		$current_year, $month + 1, $mday );
 $today1 = sprintf("%02d-%02d-%04d",$mday, $month+1, $current_year);
@@ -73,13 +74,13 @@ sub init_db
 {
 	my $dsn = "DBI:mysql:$dbname:$serverhost";
 	my $cmd;
-
+	
 #	$dbh = DBI->connect( $dsn, $myuserid, $password,
 #				{ RaiseError => 1, AutoCommit => 0 } );
 #		Dit geeft een error:
 # 		Transactions not supported by database at C:/Perl/site/lib/DBI.pm line 532.
 # 		Database handle destroyed without explicit disconnect.
-	$dbh = DBI->connect( $dsn, $myuserid, $password, { RaiseError => 1 } );
+	$dbh = DBI->connect( $dsn, $myuserid, $password, { RaiseError => 0 , mysql_enable_utf8 => 1} );
 	$dbh->{mysql_auto_reconnect} = 1;
 	if ( !$dbh )
 	{
@@ -87,7 +88,7 @@ sub init_db
 		disperr( $msg );
 		return 1;
 	}
-
+	
 #	Prepare the statement-handles
 	$cmd = "LOCK TABLES zwemmers WRITE";
 	if ( ! ($sth_lock = $dbh->prepare_cached( "$cmd" ) ) )
@@ -102,7 +103,7 @@ sub init_db
 		printf( "Error prepare select: %s\n", $dbh->errstr );
 		return 1;
 	}
-
+	
 	$cmd = "UNLOCK TABLES";
 	if ( ! ($sth_unlock = $dbh->prepare_cached( "$cmd" ) ) )
 	{	$statmesg = sprintf("Kan database niet unlocken???");
@@ -131,7 +132,7 @@ sub init_db
 		printf( "Error prepare tyden: %s\n", $dbh->errstr );
 		return 1;
 	}
-
+	
 	$cmd = "SELECT MAX( 1 * deelnr ) FROM zwemmers";
 	if ( ! ($sth_highnr = $dbh->prepare_cached( "$cmd" ) ) )
 	{	$statmesg = sprintf("Kan geen nieuw deelnemersnummer bepalen???");
@@ -151,13 +152,13 @@ sub sluit_window( $$ )
 	#	- wijzigingen laten vervallen
 	#	- doorgaan met wijzigen
 	# Indien saven of laten vervallen, dan na afloop $window sluiten
-
+	
 	my ( $window, $record ) = @_;
-
+	
 	my $top;
 	my %dbrecord;
 	my $cmd_ok = 1;
-
+	
 	# Als deelnr > 0, dan is het een bestaand record.
 	# De velden worden dan vergeleken met de velden zoals ze nog in de database staan.
 	# Als deelnr = 0, dan is het een nieuw record
@@ -168,11 +169,11 @@ sub sluit_window( $$ )
 		$dbrecord{$_->{key}} = "";
 	}
 	$dbrecord{deelnr} = $record->{deelnr};
-
+	
 	if ( $record->{deelnr} )
 	{	$cmd_ok = leesrecord( \%dbrecord, $record->{deelnr} );
 	}
-
+	
 	if ( $cmd_ok )
 	{	# dbrecord ingelezen. Nu controleren met $record
 		my $changed = 0;
@@ -240,10 +241,10 @@ Wat wilt u met de wijzigingen doen?"
 sub leesrecord( $$ )
 {	# Lees het DB-record met deelnr=$deelnr en vul de hash %$record daarmee
 	my ( $record, $deelnr ) = @_;
-
+	
 	my @data;
 	my $cmd_ok = 1;
-
+	
 	if ( ! $sth_slct->execute( $deelnr ) )
 	{	$statmesg = sprintf("Kan record niet vinden???");
 		printf( "Error sth_slct: %s\n", $sth_slct->errstr );
@@ -277,9 +278,9 @@ sub leesrecord( $$ )
 
 sub check4bewerk ()
 {	# controleer of er records zijn die worden bewerkt door $myuserid
-
+	
 	my @deelnr;
-
+	
 	# Statementhandle preparen
 	my $sth;
 	my $cmd = "SELECT deelnr FROM ZWEMMERS WHERE bewerk = ?";
@@ -288,21 +289,21 @@ sub check4bewerk ()
 		printf( "Error prepare select: %s\n", $dbh->errstr );
 		return 1;
 	}
-
+	
 	# Nu records lezen
 	if ( ! $sth->execute( $myuserid ) )
 	{	$statmesg = "Zoekcommando mislukt";
 		printf( "Error sth->execute: %s\n", $sth->errstr );
 		return 1;
 	}
-
+       
 	# en array vullen met gevonden deelnemernummers
 	while ( my @data = $sth->fetchrow_array() )
 	{
 		push( @deelnr, $data[0]);
 	}
 	$sth->finish;
-
+	
 	# Als er records zijn gevonden, dan waarschuwen
 	if ( $sth->rows )
 	{
@@ -394,9 +395,9 @@ sub create_search ( $ )
 			}
 		);
 	my $frame = $srcframe->Frame()->pack( -side => 'top' );
-
+	
 	# definieer listbox
-
+	
 	$statmesg = "Z O E K - V E N S T E R";
 
 	foreach (@velddef)
@@ -428,7 +429,7 @@ sub create_search ( $ )
 			, -fill		=> 'x'
 			);
 	disp_record( $frame, \%srchrec, 2, $zoekbutton );
-
+	
 }; # end sub create_search
 
 
@@ -438,12 +439,12 @@ sub create_search ( $ )
 sub vul_listbox( $$ )
 {
 	my ($listbox, $srchrec) = @_;
-
+	
 	my $cmd = "SELECT * FROM ZWEMMERS";
 	my $where_and = "WHERE";
 	my @qry_parms = ();
 	my $sth; # Statement-handle
-
+	
 	foreach (@velddef)
 	{	# Als 'n veld gevuld is, dan opnemen in query
 		if ( $srchrec->{$_->{key}} )
@@ -468,7 +469,7 @@ sub vul_listbox( $$ )
 		printf( "Error sth->execute: %s\n", $sth->errstr );
 		return 1;
 	}
-
+       
 	$listbox->delete( 0, 'end' );
 
 	while ( my @data = $sth->fetchrow_array() )
@@ -500,7 +501,7 @@ sub geef_vrij( @ )
 
 sub nieuw_record ( )
 {	# Er wordt een leeg record gemaakt. Geen parameters
-
+	
 	my $deelnr;
 	my %record;
 	my $top;
@@ -515,8 +516,9 @@ sub nieuw_record ( )
 	$record{woonpl} = "Valkenswaard";
 	$record{medail} = 0;
 	$record{medalsrt} = 'Normaal';
+	$record{land} = 'Nederland';
 	$record{bewerk} = $myuserid;
-
+	
 	$top = $mw->Toplevel();
 	$top->waitVisibility;
 	$top->Label
@@ -527,7 +529,7 @@ sub nieuw_record ( )
 			);
 	$statmesg = "Nieuw Record";
 	$top->protocol
-		(	"WM_DELETE_WINDOW",
+		(	"WM_DELETE_WINDOW", 
 			sub { sluit_window( $top, \%record ); }
 		);
 
@@ -577,7 +579,7 @@ sub edit_or_display ( $@ )
 	# Indien nog niemand aan het wijzigen is, wordt record gelockt en kan men wijzigen.
 	# Anders wordt record slechts ter informatie op scherm gezet.
 	my ($deelnr, $geom) = @_;
-
+	
 	my %record;
 	my @data;
 	my $editen = 0;
@@ -593,7 +595,7 @@ sub edit_or_display ( $@ )
 		printf( "Error sth_lock: %s\n", $sth_lock->errstr );
 		return 1;
 	}
-
+	
 	# Zoek het record
 	$cmd_ok = leesrecord( \%record, $deelnr );
 
@@ -648,7 +650,7 @@ sub edit_or_display ( $@ )
 		)->pack( -side => "left" );
 	if ( $editen )
 	{	$top->protocol
-			(	"WM_DELETE_WINDOW",
+			(	"WM_DELETE_WINDOW", 
 				sub { sluit_window( $top, \%record ); }
 			);
 		$top->Button
@@ -706,8 +708,8 @@ sub edit_or_display ( $@ )
 				, -fill		=> 'x'
 				);
 	}
-
-
+	
+		
 	disp_record( $frame, \%record, $editen );
 }; #END sub edit_or_display
 
@@ -718,7 +720,7 @@ sub edit_or_display ( $@ )
 sub kloon ( $ )
 {	# Er wordt een kopie gemaakt van het record met opgegeven deelnr.
 	my ($deelnr) = @_;
-
+	
 	my %record;
 	my $top;
 	my $frame;
@@ -738,7 +740,7 @@ sub kloon ( $ )
 	$record{medalsrt} = 'Normaal';
 	$record{tydhhmm} = '';
 	$record{bewerk} = $myuserid;
-
+	
 	$top = $mw->Toplevel();
 	$top->waitVisibility;
 	$top->Label
@@ -749,7 +751,7 @@ sub kloon ( $ )
 			);
 	$statmesg = "Nieuw Record";
 	$top->protocol
-		(	"WM_DELETE_WINDOW",
+		(	"WM_DELETE_WINDOW", 
 			sub { sluit_window( $top, \%record ); }
 		);
 
@@ -802,7 +804,7 @@ sub inplannen( $ )
 	# Daarom krijgen ze het overzicht zodra iemand wordt ingepland.
 	#
 	my %tydschema;
-
+	
 	for ( my $hh = 15; $hh < 20; $hh++ )
 	{	for ( my $mm = 0; $mm < 60; $mm += 20 )
 		{
@@ -815,7 +817,7 @@ sub inplannen( $ )
 		printf( "Error sth_tyden: %s\n", $sth_tyden->errstr );
 		return 1;
 	}
-
+	
 	# Statement geeft enkel het veld tydhhmm terug.
 	while ( my @data = $sth_tyden->fetchrow_array() )
 	{
@@ -828,7 +830,7 @@ sub inplannen( $ )
 	$top->Label( -text => "Inplannen" )->pack;
 	$top->title( "Inplannen $record->{naam}" );
 	$top->grab();
-
+	
 	my $listbox = $top->Scrolled
 		( "Listbox"
 		, -scrollbars	=> 'osoe'
@@ -840,7 +842,7 @@ sub inplannen( $ )
 	$listbox->bind	( '<Double-1>' =>
 			  sub {	plan_zwemtyd( $top, $record, $_[0]->get('active') ) }
 			);
-
+	
 	for ( my $hh = 15; $hh < 20; $hh++ )
 	{	for ( my $mm = 0; $mm < 60; $mm += 20 )
 		{
@@ -858,7 +860,7 @@ sub inplannen( $ )
 sub plan_zwemtyd( $$$ )
 {
 	my ($top, $record, $tyd) = @_;
-
+	
 	($tyd) = split( '\s+', $tyd );
 	$record->{tydhhmm} = $tyd;
 	if ( $current_year != substr( $record->{aangemeld}, 0, 4 ) )
@@ -876,7 +878,7 @@ sub plan_zwemtyd( $$$ )
 sub check_record ( $ )
 {
 	my ($record) = @_;
-
+	
 	my $alles_ok = 1;
 	my $ix = "";
 
@@ -889,7 +891,7 @@ sub check_record ( $ )
 					$ix->{txt} );
 		}
 	}
-
+	
 	return $alles_ok;
 }; # end sub check_record
 
@@ -925,7 +927,7 @@ sub save_record ( $ )
 
 		$record->{deelnr} = $TMPARR[0] + 1;
 	}
-
+	
 	$statmesg = sprintf( "Wegschrijven record. Momentje" ); $mw->update;
 
 
@@ -940,11 +942,15 @@ sub save_record ( $ )
 	} else {$cmd = "UPDATE zwemmers SET " . join( ", ", @fmtfields ) . "WHERE deelnr=$deelnr"; }
 
 	$sth = $dbh->prepare( $cmd );
-	$sth->execute;
-
+	if ($sth->execute) {
 	$statmesg = sprintf( "Record opgeslagen" );
-	return 1;
-
+		return 1;
+	} else {
+		$statmesg = sprintf("Probleem met opslaan record"); 
+		$record->{deelnr} =$deelnr; 
+		$mw->update;
+	}
+		
 }; #end sub write_record
 
 
@@ -956,14 +962,14 @@ sub printkaart ($)
 {
 	my ($top, $record) = @_;
 	my $nrofmedals = " ";
-
+	
 	if ( $record->{medalsrt} eq "Normaal" )
 	{
 		$nrofmedals = sprintf( "%d", $record->{medail} );
 	} else {
 		$nrofmedals = "Pierebad";
 	}
-
+	
 ################################################################################################
 # Formaat voor de deelnemerskaart
 format KAART =
@@ -971,17 +977,37 @@ format KAART =
 
 
 
-     Deelnemer @<<<<  Te behalen medaille: @<<<<<
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+                 Deelnemer @<<<<  Te behalen medaille: @<<<<<
 $record->{deelnr}, $nrofmedals
-     @<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<
+                 @<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<
 $record->{naam}
-     @<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<
+                 @<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<
 $record->{adres}
-     @<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<
+                 @<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<
 $record->{woonpl}
-     Geplande zwemtijd: @<<<<<<
+                 Geplande zwemtijd: @<<<<<<
 $record->{tydhhmm}
-     Printdatum: @<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<
+                 Printdatum: @<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<
 $today1
 .
 
@@ -991,7 +1017,7 @@ $today1
 	close KAART;
 
 	my $result=$lineprinter->printfile("kaart$myuserid.txt") or die $lineprinter->printerror();
-
+	
 
 	sluit_window( $top, $record );
 }; # end sub printkaart
@@ -1007,7 +1033,7 @@ sub count_medals ()
 	my $cmd;
 	my $sth_medals;
 	my %medals;
-
+		
 	$cmd = 'SELECT medalsrt,0 + medail AS medalcnt,COUNT(*) AS aantal FROM zwemmers ';
 	$cmd = sprintf( "%s WHERE AANGEMELD LIKE '%s%%'",
 			$cmd, $current_year );
@@ -1021,7 +1047,7 @@ sub count_medals ()
 	$top = $mw->Toplevel();
 	$top->waitVisibility;
 	$top->title( "Overzicht medailles" );
-
+		
 	$top->Label
 		( -textvariable	=> \$statmesg
 		)->pack	( -side		=> 'top'
@@ -1039,9 +1065,9 @@ sub count_medals ()
 		)->pack	( -fill		=> 'both'
 			, -expand	=> 1
 			);
-
+			
 	$sth_medals->execute() or die "Kan overzicht medailles niet samenstellen";
-
+	
 	my $regel = sprintf( "%-10s %6s %6s",
 			'Soort', 'Aantal', 'Aantal' );
 	$listbox->insert( 'end', $regel );
@@ -1086,7 +1112,7 @@ sub print_medals ($)
 	my $lyst;
 	my $regel;
 	my $lastsoort;
-
+	
 	format MEDALS =
 Benodigd aantal medailles in @<<<<
 $current_year
@@ -1126,11 +1152,11 @@ $lyst
 
 sub count_locats ()
 {
-	my $top;
+	my $top;	
 	my $cmd;
 	my $sth_woonpl;
 	my %locats;
-
+	
 	$cmd = 'SELECT woonpl, count(*) AS aantal FROM zwemmers';
 	$cmd = sprintf( "%s WHERE AANGEMELD LIKE '%s%%'",
 			$cmd, $current_year );
@@ -1143,7 +1169,7 @@ sub count_locats ()
 	$top = $mw->Toplevel();
 	$top->waitVisibility;
 	$top->title( "Overzicht lokaties" );
-
+	
 	$top->Label
 		( -textvariable	=> \$statmesg
 		)->pack	( -side		=> 'top'
@@ -1161,14 +1187,14 @@ sub count_locats ()
 		)->pack	( -fill		=> 'both'
 			, -expand	=> 1
 			);
-
+			
 	$sth_woonpl->execute() or die "Kan overzicht lokaties niet samenstellen";
-
+	
 	my $regel = sprintf( "%-25s%4s", "Lokatie", "Aantal" );
 	$listbox->insert( 'end', $regel );
 	my $regel = sprintf( "%-25s%6s", "-------", "------" );
 	$listbox->insert( 'end', $regel );
-
+	
 	while ( my @veld = $sth_woonpl->fetchrow )
 	{
 		$regel = sprintf( "%-25s%4d", $veld[0], $veld[1] );
@@ -1176,7 +1202,7 @@ sub count_locats ()
 		$listbox->insert( 'end', $regel );
 	}
 	$sth_woonpl->finish;
-
+	
 	$top->Button
 		( -text		=> 'Sluit'
 		, -command	=> sub { destroy $top; }
@@ -1203,7 +1229,7 @@ sub print_locats ($)
 	my ($r_locats) = @_;
 	my $lyst;
 	my $regel;
-
+	
 	format LOCATS =
 Lokaties in @<<<<
 $current_year
