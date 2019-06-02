@@ -43,6 +43,8 @@ use DBI;
 use strict;
 use algvars;
 use Net::Printer;
+use PDF::Create;
+use File::Slurper 'read_text';
 
 my $lineprinter= new Net::Printer(
 		printer => "lpr",
@@ -1011,11 +1013,36 @@ $record->{tydhhmm}
 $today1
 .
 
-	open( KAART, ">kaart$myuserid.txt" ) or die "Can't open printer 'lpt1': $!";
+	open( KAART, ">:utf8","kaart$myuserid.txt" ) or die "Can't open printer 'lpt1': $!";
 	write KAART;
 	print KAART "\f";
 	close KAART;
 
+	my $kaart=read_text("kaart$myuserid.txt");
+	$kaart =~ s/^\s+|\s+$//g;
+	my $pdf = PDF::Create->new(
+		'filename' => "kaart$myuserid.pdf",
+		"Author" => "Wattem",
+		"Title" => "Kaart deelnemer ".$record->{deelnr},
+		"CreationDate"=> [ localtime ]
+	);
+	my $root=$pdf->new_page("MediaBox"=>$pdf->get_page_size('A5'));
+	my $page=$root->new_page;
+	my $font=$pdf->font('BaseFont' => 'Helvetica');
+	my $toc = $pdf->new_outline('Title' => "Kaart deelnemer ".$record->{deelnr}, 'Destination' => $page);
+	$page->block_text({
+		page => $page,
+		font => $font,
+		text => $kaart,
+		font_size => 10,
+		text_color => [0,0,0],
+		line_width => 400,
+		start_y => 500,
+		end_y => 10,
+		'x' => 10,
+		'y' => 10
+	});
+	$pdf->close;
 	my $result=$lineprinter->printfile("kaart$myuserid.txt") or die $lineprinter->printerror();
 	
 
