@@ -43,8 +43,6 @@ use DBI;
 use strict;
 use algvars;
 use Net::Printer;
-use PDF::Create;
-use File::Slurper 'read_text';
 
 my $lineprinter= new Net::Printer(
 		printer => "lpr",
@@ -519,6 +517,7 @@ sub nieuw_record ( )
 	$record{medail} = 0;
 	$record{medalsrt} = 'Normaal';
 	$record{land} = 'Nederland';
+	$record{pin} = 'Cash';
 	$record{bewerk} = $myuserid;
 	
 	$top = $mw->Toplevel();
@@ -741,6 +740,7 @@ sub kloon ( $ )
 	$record{medail} = 0;
 	$record{medalsrt} = 'Normaal';
 	$record{tydhhmm} = '';
+	$record{pin} = 'Cash';
 	$record{bewerk} = $myuserid;
 	
 	$top = $mw->Toplevel();
@@ -973,79 +973,24 @@ sub printkaart ($)
 	}
 	
 ################################################################################################
-# Formaat voor de deelnemerskaart
-format KAART =
+# De deelnemerskaart printen
+open( KAART, ">:raw", "kaart$myuserid.txt" ) or die "Can't open kaart: $!";
+# PCL reset + selecteer Windows Latin-1 (cp1252 = symboelset 9U)
+print KAART "\x1B\x45";        # PCL reset
+print KAART "\x1B(9U";         # selecteer Windows Latin-1
+printf KAART "\n\n\n";
+printf KAART "                 Deelnemer %-5s  Te behalen medaille: %-6s\n",
+    $record->{deelnr}, $nrofmedals;
+printf KAART "                 %-45s\n", $record->{naam};
+printf KAART "                 %-45s\n", $record->{adres};
+printf KAART "                 %-45s\n", $record->{woonpl};
+printf KAART "                 Geplande zwemtijd: %-7s\n", $record->{tydhhmm};
+printf KAART "                 Printdatum: %-33s\n", $today1;
+print  KAART "\f";
+close KAART;
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-                 Deelnemer @<<<<  Te behalen medaille: @<<<<<
-$record->{deelnr}, $nrofmedals
-                 @<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<
-$record->{naam}
-                 @<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<
-$record->{adres}
-                 @<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<
-$record->{woonpl}
-                 Geplande zwemtijd: @<<<<<<
-$record->{tydhhmm}
-                 Printdatum: @<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<
-$today1
-.
-
-	open( KAART, ">:utf8","kaart$myuserid.txt" ) or die "Can't open printer 'lpt1': $!";
-	write KAART;
-	print KAART "\f";
-	close KAART;
-
-	my $kaart=read_text("kaart$myuserid.txt");
-	$kaart =~ s/^\s+|\s+$//g;
-	my $pdf = PDF::Create->new(
-		'filename' => "kaart$myuserid.pdf",
-		"Author" => "Wattem",
-		"Title" => "Kaart deelnemer ".$record->{deelnr},
-		"CreationDate"=> [ localtime ]
-	);
-	my $root=$pdf->new_page("MediaBox"=>$pdf->get_page_size('A5'));
-	my $page=$root->new_page;
-	my $font=$pdf->font('BaseFont' => 'Helvetica');
-	my $toc = $pdf->new_outline('Title' => "Kaart deelnemer ".$record->{deelnr}, 'Destination' => $page);
-	$page->block_text({
-		page => $page,
-		font => $font,
-		text => $kaart,
-		font_size => 10,
-		text_color => [0,0,0],
-		line_width => 400,
-		start_y => 500,
-		end_y => 10,
-		'x' => 10,
-		'y' => 10
-	});
-	$pdf->close;
-	my $result=$lineprinter->printfile("kaart$myuserid.txt") or die $lineprinter->printerror();
+my $result = $lineprinter->printfile("kaart$myuserid.txt") or die $lineprinter->printerror();
 	
-
 	sluit_window( $top, $record );
 }; # end sub printkaart
 
