@@ -1,4 +1,7 @@
-﻿@velddef = (	{ 'key'		=> 'deelnr'
+﻿use Data::Dumper qw(Dumper);
+use Storable qw(dclone);
+
+@velddef = (	{ 'key'		=> 'deelnr'
 		, 'txt'		=> 'Deelnemernr'
 		, 'activ'	=> '0'
 		, 'check'	=> \&chk_deelnemernr
@@ -66,11 +69,18 @@
 		, 'activ'	=> '0'
 		, 'check'	=> \&chk_dummy
 		}
+		
 	   ,	{ 'key'		=> 'bewerk'
 		, 'txt'		=> 'In bewerking'
 		, 'activ'	=> '0'
 		, 'check'	=> \&chk_dummy
 		}
+			  ,   { 'key'      => 'pin'
+    , 'txt'      => 'Pinbetaling'
+    , 'radiobtn' => ['Pin', 'Cash', 'Online']
+    , 'activ'    => '1'
+    , 'check'    => \&chk_pin
+    }
 	   );# End definitie @velddef
 
 
@@ -285,7 +295,10 @@ sub chk_datum ($)
 		{	# 3e element is 0 (dus jaar 2000) of groter dan 31 (dus geen DD)
 			# 
 			# Even switchen
-			($arr[0], $arr[2]) = ($arr[2], $arr[0]);
+			 unless ( $arr[0] =~ /^\d{4}$/ )
+    {
+        ($arr[0], $arr[2]) = ($arr[2], $arr[0]);
+    }
 		}
 		# Nu zijn mogelijkheden 2, 4, 6 en 8 omgezet naar mogelijkheden 1, 3, 5 en 7
 		if ( $arr[0] =~ /\d\d\d\d/ )
@@ -529,6 +542,15 @@ sub chk_srtmdl ($)
 	return 1;
 }; #endsub chk_srtmdl
 
+sub chk_pin ($)
+{	# use globals:
+	# Checked op soort medaille
+	my ($record) = @_;
+#		, 'txtrue'	=> 'Pin'
+#		, 'txfalse'	=> 'Cash'
+
+	return 1;
+}; #endsub chk_pin
 
 
 
@@ -560,7 +582,8 @@ sub disp_record ($$$@)
 #		$4 = Zoekbutton. Aktiveren indien veld 3 = 2
 
 	my ($frame, $record, $editable, $zoekbutton) = @_;
-	
+	my $orig_record=dclone($record);
+
 	# uses global variables: @velddef
 	# velddef is een array met pointers naar de velddefinities
 	# dus $velddef->key = key in database
@@ -588,7 +611,21 @@ sub disp_record ($$$@)
 			, -width	=> 20
 			, -anchor	=> 'w'
 			)->pack( -side	=> 'left' );
-		if ( defined $_->{ckbtn} )
+		if ( defined $_->{radiobtn} )
+{   # radiobuttons op scherm zetten
+    my $rbframe = $fmrgl->Frame()->pack( -side => 'left' );
+    foreach my $optie ( @{$_->{radiobtn}} )
+    {
+        $fld = $rbframe->Radiobutton
+            ( -variable  => \$record->{$_->{key}}
+            , -value     => $optie
+            , -text      => $optie
+            )->pack
+                ( -side    => 'left'
+                , -anchor  => 'w'
+                );
+    }
+} elsif ( defined $_->{ckbtn} )
 		{ # checkbutton op scherm zetten
 #########################################################################################
 # Enkel voor zwemvierdaagse:
@@ -601,11 +638,13 @@ sub disp_record ($$$@)
 				, -onvalue	=> $_->{txtrue}
 				, -offvalue	=> $_->{txfalse}
 				, -textvariable	=> \$record->{$_->{key}}
-				, -command	=>
-					sub	{	$record->{tydhhmm} = '';
-							$record->{medail} = 0;
-							$record->{aangemeld} = '';
-						}
+				, -command => sub {
+				if ( $record->{medalsrt} ne $orig_record->{medalsrt} ) {
+						$record->{tydhhmm} = '';
+						$record->{medail} = 0;
+						$record->{aangemeld} = '';
+				}
+				}
 				)->pack
 					( -fill		=> 'none'
 					, -expand	=> 0
@@ -620,14 +659,21 @@ sub disp_record ($$$@)
 					);
 		}
 		
+		my $rbframe;
 		if ( ! $editable || ( $editable == 1 && ! $_->{activ} ) )
 		{	# Als record niet gewijzigd mag worden
 			# of het veld is een niet aktief veld (bijv. DEELNR)
 			# Dan wordt dit veld gedisabled
-			$fld->configure
-				( -state	=> 'disabled'
-				, -relief	=> 'groove'
-				);
+			if ( defined $_->{radiobtn} )
+    {   foreach my $rb ( $rbframe->children() )
+        {   $rb->configure( -state => 'disabled' );
+        }
+    } else {
+        $fld->configure
+            ( -state   => 'disabled'
+            , -relief  => 'groove'
+            );
+    }
 		} else {
 			$lastfield = $fld;
 			if ( $firstfield eq "" )
@@ -705,7 +751,9 @@ sub quoted
 	}
 }; # end sub quoted
 
-
+sub chk_piere_value($record) {
+print STDERR $record;
+}
 
 
 
