@@ -1,0 +1,39 @@
+name: Perl tests
+
+on: [push, pull_request]
+
+permissions:
+  contents: read
+
+jobs:
+  # Controlefuncties in algvars.pm: alleen Perl zelf nodig
+  algvars:
+    name: algvars (${{ matrix.os }}, Perl ${{ matrix.perl }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+        perl: ['5.38', '5.40']
+    steps:
+      - uses: actions/checkout@v7
+      - uses: shogo82148/actions-setup-perl@v1
+        with:
+          perl-version: ${{ matrix.perl }}
+      - run: prove -v t/algvars.t
+
+  # client.pl compileren met Tk en DBI (Win32 wordt vervangen door t/lib/Win32.pm)
+  client:
+    name: client.pl compileert
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Modules installeren
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y perl-tk libdbi-perl cpanminus
+          sudo cpanm --notest Net::Printer
+      - name: Compileren
+        env:
+          Z4D_REQUIRE_CLIENT: 1
+        run: /usr/bin/prove -v t/compile.t
