@@ -53,11 +53,15 @@ subtest 'chk_datum: geldige formaten' => sub {
 	}
 	is( chk_datum( ' 08-05-1973 ' ), '1973-05-08', 'spaties eromheen' );
 	is( chk_datum( '08-05-00' ), '2000-05-08', 'jaar 00 is 2000' );
+	is( chk_datum( '29-02-2024' ), '2024-02-29', 'schrikkeljaar' );
+	is( chk_datum( '29-02-2000' ), '2000-02-29', 'schrikkeljaar 2000' );
 	is( chk_datum( '08-05-2010' ), '2010-05-08', 'jaar na 2000' );
 };
 
 subtest 'chk_datum: ongeldige invoer' => sub {
-	foreach my $in (qw(01-02-03 010203 1899-01-01 2027-01-01 1973-05 1973-5-8-1 1973 abc))
+	foreach my $in (qw(01-02-03 010203 1899-01-01 2027-01-01 1973-05 1973-5-8-1 1973 abc
+		1973-13-08 1973-00-08 1973-05-00 1973-02-31 31-04-1973 19731308 99-99-99
+		2023-02-29 1900-02-29))
 	{
 		is( chk_datum( $in ), 0, "invoer $in" );
 	}
@@ -97,7 +101,10 @@ subtest 'chk_post' => sub {
 	is_deeply( check( \&chk_post, postcode => '5551ab', @nl ), [ 1, '5551 AB' ], 'zonder spatie' );
 	is_deeply( check( \&chk_post, postcode => ' 5551   ab ', @nl ), [ 1, '5551 AB' ], 'extra spaties' );
 	is_deeply( check( \&chk_post, postcode => '555 AB', @nl ), [ 0, '555 AB' ], 'te kort' );
-	is_deeply( check( \&chk_post, postcode => '3900', land => 'België' ), [ 1, '3900' ], 'Belgisch' );
+	is_deeply( check( \&chk_post, postcode => '3900', land => $_ ), [ 1, '3900' ], "alleen cijfers mag voor '$_'" )
+		foreach ( 'België', 'belgië', 'Belgie', ' België ' );
+	is_deeply( check( \&chk_post, postcode => '1234', land => $_ ), [ 0, '1234' ], "alleen cijfers mag niet voor '$_'" )
+		foreach ( 'Nederland', '' );
 };
 
 subtest 'chk_telf' => sub {
@@ -129,15 +136,34 @@ subtest 'aangemeld en medailles' => sub {
 	is_deeply( check( \&chk_medals, medail => 'x' ), [ 0, 'x' ], 'medailles niet numeriek' );
 };
 
-# Bekende fouten: deze tests falen nu nog, maar laten de testrun niet mislukken.
-# Haal een test uit dit blok zodra de fout is opgelost.
-TODO: {
-	local $TODO = 'bekende fout in algvars.pm';
-
-	is( check( \&chk_post, postcode => '1234', land => 'Nederland' )->[0], 0,
-		'chk_post: alleen cijfers is niet geldig voor Nederland (== moet eq zijn, plus use utf8)' );
-	is( chk_datum( '1973-13-08' ), 0, 'chk_datum: maand 13 bestaat niet' );
-	is( chk_datum( '1973-02-31' ), 0, 'chk_datum: 31 februari bestaat niet' );
-}
+subtest 'quoted: accenten via Ctrl-toetsen' => sub {
+	my %accents = (
+		"'" => 'áéíóú', '"' => 'áéíóú',
+		';' => 'äëïöü', ':' => 'äëïöü',
+		'`' => 'àèìòù', '~' => 'àèìòù',
+	);
+	foreach my $kar ( sort keys %accents )
+	{
+		my $result = '';
+		foreach my $letter (qw(a e i o u))
+		{
+			my $text = "x${letter}e";
+			quoted( FakeEntry->new( \$text, 2 ), $kar );
+			$result .= substr( $text, 1, 1 );
+			is( substr( $text, 2 ), 'e', "Ctrl+$kar laat de rest ongemoeid" );
+		}
+		is( $result, $accents{$kar}, "Ctrl+$kar" );
+	}
+	my $text = 'e';
+	quoted( FakeEntry->new( \$text, 0 ), "'" );
+	is( $text, 'e', 'cursor aan het begin: niets wijzigen' );
+};
 
 done_testing();
+
+# Nagebootst Tk-invoerveld met een tekst en een cursorpositie
+package FakeEntry;
+
+sub new   { my ( $class, $text, $pos ) = @_; return bless { text => $text, pos => $pos }, $class; }
+sub cget  { return $_[0]{text}; }
+sub index { return $_[0]{pos}; }
