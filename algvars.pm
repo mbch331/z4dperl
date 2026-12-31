@@ -1,4 +1,5 @@
-﻿use Data::Dumper qw(Dumper);
+﻿use utf8;
+use Data::Dumper qw(Dumper);
 use Storable qw(dclone);
 
 @velddef = (	{ 'key'		=> 'deelnr'
@@ -339,7 +340,20 @@ sub chk_datum ($)
 	} else { # Niet 1 of 3 elementen: foute syntax
 		return 0;
 	}; # end if ( @arr == 1 )
-	(@arr) = ($dat_yy, $dat_mm, $dat_dd);
+	# Controleren of de datum echt bestaat
+	if ( $dat_mm < 1 || $dat_mm > 12 )
+	{
+		return 0;
+	}
+	my @dagen = (31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31);
+	if ( $dat_yy % 4 == 0 && ( $dat_yy % 100 != 0 || $dat_yy % 400 == 0 ) )
+	{	# Schrikkeljaar
+		$dagen[1] = 29;
+	}
+	if ( $dat_dd < 1 || $dat_dd > $dagen[$dat_mm - 1] )
+	{
+		return 0;
+	}
 	$field = join( '-', $dat_yy, sprintf('%02d',$dat_mm), sprintf('%02d',$dat_dd) );
 	return $field;
 }; # end sub chk_datum
@@ -396,7 +410,7 @@ sub chk_post ($)
 	{ # OK. Postcode mag leeg zijn
 		return 1;
 	}
-	elsif ($record->{postcode} =~/^([0-9][0-9][0-9][0-9])$/ && $record->{land} =='België')
+	elsif ($record->{postcode} =~/^([0-9][0-9][0-9][0-9])$/ && $record->{land} =~ /^\s*belgi[eë]\s*$/i)
 	{ # OK. België kent alleen cijfers
 		return 1;	
 	}
@@ -731,7 +745,7 @@ sub disp_record ($$$@)
 
 sub quoted
 {	# Vang Control + '" ;: en `~ op
-	# Vervang karakters aeiou door ????? ????? ?????
+	# Vervang karakters aeiou door áéíóú äëïöü àèìòù
 	my ($entry, $kar ) = @_;
 	
 	my $realstr = $entry->cget( '-textvariable' );
@@ -740,13 +754,13 @@ sub quoted
 	{
 		if ( $kar eq '"' || $kar eq "'" )
 		{
-			substr( $$realstr, $curpos - 1, 1) =~ tr/aeiou/?????/;
+			substr( $$realstr, $curpos - 1, 1) =~ tr/aeiou/áéíóú/;
 		} elsif ( $kar eq ';' || $kar eq ':' )
 		{
-			substr( $$realstr, $curpos - 1, 1 ) =~ tr/aeiou/?????/;			
+			substr( $$realstr, $curpos - 1, 1 ) =~ tr/aeiou/äëïöü/;			
 		} elsif ( $kar eq '`' || $kar eq '~' )
 		{
-			substr( $$realstr, $curpos - 1, 1 ) =~ tr/aeiou/?????/;	
+			substr( $$realstr, $curpos - 1, 1 ) =~ tr/aeiou/àèìòù/;	
 		}		
 	}
 }; # end sub quoted
